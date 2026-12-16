@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: wfm_postgres
+    environment:
+      POSTGRES_USER: wfm_user
+      POSTGRES_PASSWORD: wfm_password
+      POSTGRES_DB: wfm_servicedesk
+    ports:
+      - "5432:5432"
+    volumes:
+      - wfm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wfm_user -d wfm_servicedesk"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: wfm_backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://wfm_user:wfm_password@postgres:5432/wfm_servicedesk
+      JWT_SECRET_KEY: change-this-in-production-super-secret-wfm-key
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: wfm_frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  wfm_pgdata:
